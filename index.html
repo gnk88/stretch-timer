@@ -57,9 +57,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #edbox{background:var(--bg);color:var(--ink);border-radius:18px;width:min(560px,100%);max-height:90dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #edbox h2{margin:0;padding:16px 18px 8px;font-size:20px}
 #list{overflow:auto;padding:0 18px}
-.row{display:grid;grid-template-columns:1.6em minmax(0,1fr) 76px 44px;align-items:center;gap:6px;margin-bottom:6px}
+.row{display:grid;grid-template-columns:1.6em minmax(0,1fr) 72px 44px 44px 44px;align-items:center;gap:6px;margin-bottom:6px}
+@media(max-width:520px){.row{grid-template-columns:1.6em minmax(0,1fr) 44px 44px 44px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid light-dark(#f0e0d8,#2a2523)}.row .nm{grid-column:2/-1}.row .sc{grid-column:2}}
 .row input,#opts input,#opts select{min-height:44px;border-radius:10px;border:1px solid light-dark(#e3cfc5,#3a3330);background:light-dark(#fff,#1f1b19);color:inherit;padding:0 10px;font-size:16px;width:100%}
-.row span{font-weight:800;text-align:end;font-variant-numeric:tabular-nums}.row button{padding:0;background:light-dark(#f3e2da,#2a2523);color:inherit}
+.row span{font-weight:800;text-align:end;font-variant-numeric:tabular-nums}.row button:disabled{opacity:.3;cursor:default}.row button{padding:0;background:light-dark(#f3e2da,#2a2523);color:inherit}
 #opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:8px 18px}
 #opts label{font-size:13px;display:grid;gap:2px}
 #edfoot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid light-dark(#f0e0d8,#2a2523)}
@@ -171,11 +172,11 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||$('
 /* editor */
 let draft;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const renderList=()=>{$('list').innerHTML=draft.items.map((it,i)=>`<div class="row"><span>${i+1}</span><input id="n${i}" value="${esc(it.n)}" aria-label="種目名"><input id="s${i}" type="number" min="5" max="600" value="${+it.s}" aria-label="秒" inputmode="numeric"><button data-del="${i}" aria-label="削除">✕</button></div>`).join('')};
+const renderList=()=>{$('list').innerHTML=draft.items.map((it,i)=>`<div class="row"><span>${i+1}</span><input class="nm" id="n${i}" value="${esc(it.n)}" aria-label="種目名"><input class="sc" id="s${i}" type="number" min="5" max="600" value="${+it.s}" aria-label="秒" inputmode="numeric"><button data-mv="${i}" data-d="-1" aria-label="上へ" ${i?'':'disabled'}>▲</button><button data-mv="${i}" data-d="1" aria-label="下へ" ${i<draft.items.length-1?'':'disabled'}>▼</button><button data-del="${i}" aria-label="削除">✕</button></div>`).join('')};
 const readList=()=>{draft.items=draft.items.map((it,i)=>({n:$('n'+i)?.value||it.n,s:Math.max(5,+$('s'+i)?.value||it.s)}))};
 $('preset').innerHTML+=Object.keys(PRESETS).map(k=>`<option>${esc(k)}</option>`).join('');
 $('edit').onclick=()=>{pause();draft=JSON.parse(JSON.stringify(cfg));renderList();$('rest').value=draft.rest;$('sets').value=draft.sets;$('preset').value='';$('ed').classList.add('open');$('n0')?.focus()};
-$('list').onclick=e=>{const d=e.target.dataset.del;if(d!=null){readList();draft.items.splice(+d,1);renderList()}};
+$('list').onclick=e=>{const m=e.target.closest('[data-mv]');if(m){readList();const i=+m.dataset.mv,j=i+ +m.dataset.d;if(j<0||j>=draft.items.length)return;[draft.items[i],draft.items[j]]=[draft.items[j],draft.items[i]];renderList();const b=$('list').querySelector(`[data-mv="${j}"][data-d="${m.dataset.d}"]`);(b&&!b.disabled?b:$('list').querySelector(`[data-mv="${j}"]:not([disabled])`))?.focus();return}const d=e.target.dataset.del;if(d!=null){readList();draft.items.splice(+d,1);renderList()}};
 $('add').onclick=()=>{readList();draft.items.push({n:'新しい種目',s:30});renderList();$('n'+(draft.items.length-1)).select()};
 $('preset').onchange=e=>{const p=PRESETS[e.target.value];if(!p)return;draft={rest:p.rest,sets:p.sets,items:p.items.map(([n,s])=>({n,s}))};renderList();$('rest').value=p.rest;$('sets').value=p.sets};
 const close=()=>{$('ed').classList.remove('open');$('edit').focus()};
