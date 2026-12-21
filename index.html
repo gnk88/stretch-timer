@@ -44,8 +44,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #bottom{background:var(--media);color:#eee;display:grid;grid-template-rows:auto minmax(0,1fr)}
 #src{display:flex;gap:8px;padding:8px;flex-wrap:wrap;align-items:center}
 #src input[type=url]{flex:1 1 200px;min-height:44px;border-radius:999px;border:1px solid #3a3330;background:#1c1816;color:#fff;padding:0 16px;font-size:16px}
-#src button{background:#2a2523;color:#fff}#src #vp{min-width:104px}
-#src #load{background:var(--acc);color:#2a1a14}
+#src #load{background:var(--acc);color:#2a1a14;min-width:104px}
 #stage{position:relative;display:grid;place-items:center;overflow:hidden}
 #stage iframe,#stage video{width:100%;height:100%;border:0;background:#000}
 #empty{text-align:center;padding:16px;color:#b8aca6;max-width:520px;font-size:15px}
@@ -93,10 +92,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <section id="bottom">
     <form id="src">
       <input id="url" type="url" placeholder="YouTubeのURLを貼る" aria-label="YouTubeのURL">
-      <button id="load" type="submit">再生</button>
-      <button id="vp" type="button" hidden>一時停止</button>
+      <button id="load" type="submit">開く</button>
     </form>
-    <div id="stage"><div id="empty"><b>ここで動画を流せます</b>上の欄にYouTubeのURLを貼って「再生」を押してください。</div></div>
+    <div id="stage"><div id="empty"><b>ここで動画を流せます</b>上の欄にYouTubeのURLを貼って「開く」を押してください。</div></div>
   </section>
 </div>
 
@@ -194,18 +192,19 @@ addEventListener('resize',applySplit);applySplit();
 /* media */
 const stage=$('stage');
 const ytId=u=>{try{const x=new URL(u.trim());if(x.hostname.includes('youtu.be'))return{v:x.pathname.slice(1)};const v=x.searchParams.get('v')||(x.pathname.match(/\/(shorts|embed|live)\/([\w-]{6,})/)||[])[2];const list=x.searchParams.get('list');return v||list?{v,list}:null}catch(e){return null}};
-$('src').onsubmit=e=>{e.preventDefault();const r=ytId($('url').value);if(!r){stage.innerHTML='<div id="empty"><b>URLを読めませんでした</b>youtube.com や youtu.be のリンクを貼ってください。</div>';return}
+$('src').onsubmit=e=>{e.preventDefault();if($('yt')&&$('url').value.trim()===loaded){vplay=!vplay;yt(vplay?'playVideo':'pauseVideo');lbl();return}const r=ytId($('url').value);if(!r){loaded='';lbl();stage.innerHTML='<div id="empty"><b>URLを読めませんでした</b>youtube.com や youtu.be のリンクを貼ってください。</div>';return}
   const base='https://www.youtube-nocookie.com/embed/'+(r.v?encodeURIComponent(r.v):'videoseries')+'?autoplay=1&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+(r.list?'&list='+encodeURIComponent(r.list):'');
   const watch='https://www.youtube.com/watch?'+(r.v?'v='+encodeURIComponent(r.v):'')+(r.list?'&list='+encodeURIComponent(r.list):'');
   stage.innerHTML=`<iframe src="${base}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen id="yt" title="YouTube" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-  vplay=true;$('vp').hidden=false;$('vp').textContent='一時停止';
+  vplay=true;loaded=$('url').value.trim();lbl();
   try{localStorage.setItem(KEY+'-url',$('url').value)}catch(e){}
   if(location.protocol==='file:'||/claude\.(ai|site)|claudeusercontent/.test(location.hostname+document.referrer)){stage.insertAdjacentHTML('beforeend',`<div id="empty" style="position:absolute;bottom:0;left:0;right:0;max-width:none;background:#0d0b0acc;font-size:13px">黒いままなら、この画面ではYouTubeの埋め込みが禁止されています。<a id="ytlink" href="${esc(watch)}" target="_blank" rel="noopener">YouTubeで開く</a></div>`)}
 };
-let vplay=false;
+let vplay=false,loaded='';
+const lbl=()=>{$('load').textContent=loaded&&$('yt')&&$('url').value.trim()===loaded?(vplay?'一時停止':'再生'):'開く'};
+$('url').addEventListener('input',lbl);
 const yt=f=>{try{$('yt')?.contentWindow.postMessage(JSON.stringify({event:'command',func:f,args:[]}),'*')}catch(e){}};
-$('vp').onclick=()=>{vplay=!vplay;yt(vplay?'playVideo':'pauseVideo');$('vp').textContent=vplay?'一時停止':'再生'};
-addEventListener('message',e=>{if(!/youtube/.test(e.origin))return;try{const d=JSON.parse(e.data);const st=d.info?.playerState??(d.event==='onStateChange'?d.info:undefined);if(st===1||st===2){vplay=st===1;$('vp').textContent=vplay?'一時停止':'再生'}}catch(x){}});
+addEventListener('message',e=>{if(!/youtube/.test(e.origin))return;try{const d=JSON.parse(e.data);const st=d.info?.playerState??(d.event==='onStateChange'?d.info:undefined);if(st===1||st===2){vplay=st===1;lbl()}}catch(x){}});
 try{const u=localStorage.getItem(KEY+'-url');if(u)$('url').value=u}catch(e){}
 
 /* keep state across reloads */
