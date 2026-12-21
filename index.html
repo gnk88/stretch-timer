@@ -58,9 +58,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #edbox{background:var(--bg);color:var(--ink);border-radius:18px;width:min(560px,100%);max-height:90dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #edbox h2{margin:0;padding:16px 18px 8px;font-size:20px}
 #list{overflow:auto;padding:0 18px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 76px 44px;gap:6px;margin-bottom:6px}
+.row{display:grid;grid-template-columns:1.6em minmax(0,1fr) 76px 44px;align-items:center;gap:6px;margin-bottom:6px}
 .row input,#opts input,#opts select{min-height:44px;border-radius:10px;border:1px solid light-dark(#e3cfc5,#3a3330);background:light-dark(#fff,#1f1b19);color:inherit;padding:0 10px;font-size:16px;width:100%}
-.row button{padding:0;background:light-dark(#f3e2da,#2a2523);color:inherit}
+.row span{font-weight:800;text-align:end;font-variant-numeric:tabular-nums}.row button{padding:0;background:light-dark(#f3e2da,#2a2523);color:inherit}
 #opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:8px 18px}
 #opts label{font-size:13px;display:grid;gap:2px}
 #edfoot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid light-dark(#f0e0d8,#2a2523)}
@@ -121,6 +121,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 {
 const $=i=>document.getElementById(i);
 const PRESETS={
+  'いつものメニュー 約11分':{rest:5,sets:1,items:[['キャットバック',60],['胸ねじり',60],['ブルーコ',60],['デットバク',60],['大臀筋ストレッチ',60],['前牛の顔',60],['仙骨割',60],['コモドストレッチ',60],['伸脚',60],['インナースクワット',60]]},
   '全身ほぐし 約8分':{rest:5,sets:1,items:[['首を左右にゆっくり倒す',30],['肩回し',30],['胸を開くストレッチ',30],['体側を伸ばす(右)',30],['体側を伸ばす(左)',30],['前屈',40],['開脚して前へ',45],['太もも前(右)',30],['太もも前(左)',30],['ふくらはぎ(右)',30],['ふくらはぎ(左)',30],['深呼吸',30]]},
   '開脚集中 約6分':{rest:10,sets:2,items:[['開脚 正面',45],['開脚 右へ',30],['開脚 左へ',30],['あぐらで股関節',30]]},
   '寝る前 約4分':{rest:5,sets:1,items:[['仰向けで膝抱え',40],['ねじり(右)',30],['ねじり(左)',30],['チャイルドポーズ',45],['深呼吸',40]]}
@@ -128,7 +129,7 @@ const PRESETS={
 const KEY='stretch-timer-v1';
 let cfg;
 try{cfg=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!cfg||!cfg.items?.length){const p=PRESETS['全身ほぐし 約8分'];cfg={rest:p.rest,sets:p.sets,items:p.items.map(([n,s])=>({n,s}))}}
+if(!cfg||!cfg.items?.length){const p=PRESETS['いつものメニュー 約11分'];cfg={rest:p.rest,sets:p.sets,items:p.items.map(([n,s])=>({n,s}))}}
 let sound=true,steps=[],idx=0,left=0,running=false,last=0,raf=0,split=50;
 
 const build=()=>{steps=[];for(let s=1;s<=cfg.sets;s++)cfg.items.forEach((it,i)=>{steps.push({type:'work',n:it.n,s:+it.s||30,set:s,i});const lastOne=s===cfg.sets&&i===cfg.items.length-1;if(cfg.rest>0&&!lastOne)steps.push({type:'rest',n:'休憩',s:cfg.rest,set:s,i})})};
@@ -171,7 +172,7 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||$('
 /* editor */
 let draft;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const renderList=()=>{$('list').innerHTML=draft.items.map((it,i)=>`<div class="row"><input id="n${i}" value="${esc(it.n)}" aria-label="種目名"><input id="s${i}" type="number" min="5" max="600" value="${+it.s}" aria-label="秒" inputmode="numeric"><button data-del="${i}" aria-label="削除">✕</button></div>`).join('')};
+const renderList=()=>{$('list').innerHTML=draft.items.map((it,i)=>`<div class="row"><span>${i+1}</span><input id="n${i}" value="${esc(it.n)}" aria-label="種目名"><input id="s${i}" type="number" min="5" max="600" value="${+it.s}" aria-label="秒" inputmode="numeric"><button data-del="${i}" aria-label="削除">✕</button></div>`).join('')};
 const readList=()=>{draft.items=draft.items.map((it,i)=>({n:$('n'+i)?.value||it.n,s:Math.max(5,+$('s'+i)?.value||it.s)}))};
 $('preset').innerHTML+=Object.keys(PRESETS).map(k=>`<option>${esc(k)}</option>`).join('');
 $('edit').onclick=()=>{pause();draft=JSON.parse(JSON.stringify(cfg));renderList();$('rest').value=draft.rest;$('sets').value=draft.sets;$('preset').value='';$('ed').classList.add('open');$('n0')?.focus()};
