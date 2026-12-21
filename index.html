@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ストレッチタイマー</title>
+<meta name="claude:search" content="上半分がストレッチ用のインターバルタイマー、下半分が動画プレーヤーの二段画面アプリ。ストレッチ種目と秒数を編集でき、切り替え時に音と読み上げで知らせる。下では動画ファイルやYouTubeのURLを流せる。柔軟体操、ヨガ、ワークアウトタイマー。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700;800&family=Outfit:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--top:light-dark(#ff6b4a,#c2412a);--topink:#fff;--bg:light-dark(#fff7f2,#141110);--ink:light-dark(#2a1a14,#f5ebe6);--media:#0d0b0a;--acc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--media);color:var(--ink);font:16px/1.5 "M PLUS 1p",system-ui,sans-serif;overflow:hidden}
+#app{height:100dvh;display:grid;grid-template-rows:var(--split,50%) 8px minmax(0,1fr)}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+/* timer */
+#top{background:var(--top);color:var(--topink);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(12px,4vw,40px);padding:12px clamp(14px,4vw,40px);position:relative;overflow:hidden}
+#top.rest{background:light-dark(#3d7ea6,#1f4e6b)}
+#top.done{background:light-dark(#2e8b57,#1d5c3a)}
+#ring{width:min(42vw,calc(var(--splitpx,50dvh) - 40px));aspect-ratio:1;position:relative;max-width:300px}
+#ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:9}
+#ring .bg{stroke:rgba(255,255,255,.25)}
+#ring .fg{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+#time{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(36px,11vw,96px)/1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#info{display:grid;gap:6px;align-content:center}
+#phase{font-size:14px;opacity:.85}
+#name{font:800 clamp(24px,5.5vw,48px)/1.1 "M PLUS 1p",sans-serif;margin:0;overflow-wrap:anywhere}
+#next{font-size:15px;opacity:.9}
+#prog{display:flex;gap:4px;margin:6px 0 4px;flex-wrap:wrap}
+#prog i{height:6px;flex:1 1 10px;max-width:40px;border-radius:3px;background:rgba(255,255,255,.3)}
+#prog i.on{background:#fff}
+#ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#ctl button{background:rgba(255,255,255,.2);color:#fff}
+#ctl #go{background:#fff;color:var(--top);min-width:110px}
+#top.rest #ctl #go{color:#1f4e6b}
+#bar{background:#2a2523;cursor:row-resize;touch-action:none;display:grid;place-items:center}
+#bar::after{content:"";width:48px;height:4px;border-radius:2px;background:#6b605b}
+/* media */
+#bottom{background:var(--media);color:#eee;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#src{display:flex;gap:8px;padding:8px;flex-wrap:wrap;align-items:center}
+#src input[type=url]{flex:1 1 200px;min-height:44px;border-radius:999px;border:1px solid #3a3330;background:#1c1816;color:#fff;padding:0 16px;font-size:16px}
+#src button,#src label{background:#2a2523;color:#fff}
+#src label{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;font-weight:700;cursor:pointer}
+#src #load{background:var(--acc);color:#2a1a14}
+#stage{position:relative;display:grid;place-items:center;overflow:hidden}
+#stage iframe,#stage video{width:100%;height:100%;border:0;background:#000}
+#empty{text-align:center;padding:16px;color:#b8aca6;max-width:520px;font-size:15px}
+#empty b{color:#fff;display:block;font-size:18px;margin-bottom:6px}
+#ytlink{color:var(--acc)}
+/* editor */
+#ed{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:12px;z-index:5}
+#ed.open{display:grid}
+#edbox{background:var(--bg);color:var(--ink);border-radius:18px;width:min(560px,100%);max-height:90dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#edbox h2{margin:0;padding:16px 18px 8px;font-size:20px}
+#list{overflow:auto;padding:0 18px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 76px 44px;gap:6px;margin-bottom:6px}
+.row input,#opts input,#opts select{min-height:44px;border-radius:10px;border:1px solid light-dark(#e3cfc5,#3a3330);background:light-dark(#fff,#1f1b19);color:inherit;padding:0 10px;font-size:16px;width:100%}
+.row button{padding:0;background:light-dark(#f3e2da,#2a2523);color:inherit}
+#opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:8px 18px}
+#opts label{font-size:13px;display:grid;gap:2px}
+#edfoot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px 16px;border-top:1px solid light-dark(#f0e0d8,#2a2523)}
+#edfoot button{background:light-dark(#f3e2da,#2a2523);color:inherit}
+#edfoot .pri{background:var(--top);color:#fff;margin-left:auto}
+@media(max-width:560px){#top{grid-template-columns:1fr;justify-items:center;text-align:center;gap:6px;padding-block:8px}#ring{width:min(44vw,calc(var(--splitpx,50dvh) - 210px));min-width:100px}#ctl{justify-content:center;gap:5px}#ctl button{padding:0 10px;font-size:14px;min-width:44px}#ctl #go{min-width:84px}#name{font-size:22px}#prog{justify-content:center}#next{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#ring .fg{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="top">
+    <div id="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="arc" cx="50" cy="50" r="44"/></svg><div id="time">0:30</div></div>
+    <div id="info">
+      <div id="phase">準備OK</div>
+      <h1 id="name">ストレッチ</h1>
+      <div id="next"></div>
+      <div id="prog"></div>
+      <div id="ctl">
+        <button id="go">スタート</button>
+        <button id="prev" aria-label="前へ">◀</button>
+        <button id="skip" aria-label="次へ">▶</button>
+        <button id="reset">リセット</button>
+        <button id="edit">編集</button>
+        <button id="snd" aria-pressed="true">音 ON</button>
+      </div>
+    </div>
+  </section>
+  <div id="bar" role="separator" aria-label="上下の境目をドラッグ"></div>
+  <section id="bottom">
+    <form id="src">
+      <input id="url" type="url" placeholder="YouTubeのURLを貼る" aria-label="YouTubeのURL">
+      <button id="load" type="submit">再生</button>
+      <label>動画ファイル<input id="file" type="file" accept="video/*,audio/*" hidden></label>
+    </form>
+    <div id="stage"><div id="empty"><b>ここで動画を流せます</b>YouTubeのURLを貼るか、手元の動画・音楽ファイルを選んでください。</div></div>
+  </section>
+</div>
+
+<div id="ed" role="dialog" aria-modal="true" aria-labelledby="edt">
+  <div id="edbox">
+    <h2 id="edt">メニューを編集</h2>
+    <div id="list"></div>
+    <div id="opts">
+      <label>種目間の休憩(秒)<input id="rest" type="number" min="0" max="120" inputmode="numeric"></label>
+      <label>セット数<input id="sets" type="number" min="1" max="10" inputmode="numeric"></label>
+      <label>プリセット<select id="preset"><option value="">選ぶ…</option></select></label>
+    </div>
+    <div id="edfoot">
+      <button id="add">＋ 種目を追加</button>
+      <button id="cancel">閉じる</button>
+      <button id="save" class="pri">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const PRESETS={
+  '全身ほぐし 約8分':{rest:5,sets:1,items:[['首を左右にゆっくり倒す',30],['肩回し',30],['胸を開くストレッチ',30],['体側を伸ばす(右)',30],['体側を伸ばす(左)',30],['前屈',40],['開脚して前へ',45],['太もも前(右)',30],['太もも前(左)',30],['ふくらはぎ(右)',30],['ふくらはぎ(左)',30],['深呼吸',30]]},
+  '開脚集中 約6分':{rest:10,sets:2,items:[['開脚 正面',45],['開脚 右へ',30],['開脚 左へ',30],['あぐらで股関節',30]]},
+  '寝る前 約4分':{rest:5,sets:1,items:[['仰向けで膝抱え',40],['ねじり(右)',30],['ねじり(左)',30],['チャイルドポーズ',45],['深呼吸',40]]}
+};
+const KEY='stretch-timer-v1';
+let cfg;
+try{cfg=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!cfg||!cfg.items?.length){const p=PRESETS['全身ほぐし 約8分'];cfg={rest:p.rest,sets:p.sets,items:p.items.map(([n,s])=>({n,s}))}}
+let sound=true,steps=[],idx=0,left=0,running=false,last=0,raf=0,split=50;
+
+const build=()=>{steps=[];for(let s=1;s<=cfg.sets;s++)cfg.items.forEach((it,i)=>{steps.push({type:'work',n:it.n,s:+it.s||30,set:s,i});const lastOne=s===cfg.sets&&i===cfg.items.length-1;if(cfg.rest>0&&!lastOne)steps.push({type:'rest',n:'休憩',s:cfg.rest,set:s,i})})};
+const fmt=t=>{t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const C=2*Math.PI*44;$('arc').style.strokeDasharray=C;
+
+let ac;
+const beep=(f=880,d=.15,when=0)=>{if(!sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.connect(g);g.connect(ac.destination);const t=ac.currentTime+when;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02)}catch(e){}};
+const say=txt=>{if(!sound||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='ja-JP';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
+
+const draw=()=>{
+  const st=steps[idx],top=$('top');
+  top.classList.toggle('rest',st?.type==='rest');
+  top.classList.toggle('done',!st);
+  if(!st){$('time').textContent='✓';$('name').textContent='おつかれさま！';$('phase').textContent='完了';$('next').textContent='';$('arc').style.strokeDashoffset=0;$('go').textContent='もう一度';drawProg();return}
+  $('time').textContent=fmt(left);
+  $('name').textContent=st.n;
+  const works=cfg.items.length;
+  $('phase').textContent=(st.type==='rest'?'休憩':'ストレッチ')+(cfg.sets>1?` · セット ${st.set}/${cfg.sets}`:'')+` · ${st.i+1}/${works}`;
+  const nx=steps.slice(idx+1).find(x=>x.type==='work');
+  $('next').textContent=nx?'次: '+nx.n:'これがラスト';
+  $('arc').style.strokeDashoffset=C*(1-left/st.s);
+  $('go').textContent=running?'一時停止':(left<st.s?'再開':'スタート');
+  drawProg();
+};
+const drawProg=()=>{const w=steps.filter(x=>x.type==='work'),cur=steps.slice(0,idx+1).filter(x=>x.type==='work').length;$('prog').innerHTML=w.map((_,i)=>`<i class="${i<cur||!steps[idx]?'on':''}"></i>`).join('')};
+
+const enter=i=>{idx=i;const st=steps[idx];if(!st){running=false;beep(660,.2);beep(880,.2,.22);beep(1100,.35,.44);say('おつかれさまでした');draw();return}left=st.s;if(running){beep(st.type==='rest'?520:1040,.25);say(st.type==='rest'?'休憩':st.n)}draw()};
+let lastSec=0;
+const tick=now=>{if(!running)return;const dt=(now-last)/1000;last=now;left-=dt;const sec=Math.ceil(left);if(sec!==lastSec&&sec<=3&&sec>0)beep(740,.08);lastSec=sec;if(left<=0){enter(idx+1)}else draw();if(running)raf=requestAnimationFrame(tick)};
+const start=()=>{if(!steps[idx]){build();idx=0;left=steps[0].s}running=true;last=performance.now();lastSec=Math.ceil(left);try{ac=ac||new AudioContext();ac.resume()}catch(e){}if(left===steps[idx].s)say(steps[idx].n);raf=requestAnimationFrame(tick);draw()};
+const pause=()=>{running=false;cancelAnimationFrame(raf);draw()};
+$('go').onclick=()=>running?pause():start();
+$('skip').onclick=()=>{if(steps[idx])enter(idx+1)};
+$('prev').onclick=()=>{enter(Math.max(0,steps[idx]?idx-1:steps.length-1))};
+$('reset').onclick=()=>{pause();build();enter(0)};
+$('snd').onclick=e=>{sound=!sound;e.target.textContent=sound?'音 ON':'音 OFF';e.target.setAttribute('aria-pressed',sound)};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea')||$('ed').classList.contains('open'))return;if(e.code==='Space'){e.preventDefault();$('go').click()}if(e.key==='ArrowRight')$('skip').click();if(e.key==='ArrowLeft')$('prev').click()});
+
+/* editor */
+let draft;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const renderList=()=>{$('list').innerHTML=draft.items.map((it,i)=>`<div class="row"><input id="n${i}" value="${esc(it.n)}" aria-label="種目名"><input id="s${i}" type="number" min="5" max="600" value="${+it.s}" aria-label="秒" inputmode="numeric"><button data-del="${i}" aria-label="削除">✕</button></div>`).join('')};
+const readList=()=>{draft.items=draft.items.map((it,i)=>({n:$('n'+i)?.value||it.n,s:Math.max(5,+$('s'+i)?.value||it.s)}))};
+$('preset').innerHTML+=Object.keys(PRESETS).map(k=>`<option>${esc(k)}</option>`).join('');
+$('edit').onclick=()=>{pause();draft=JSON.parse(JSON.stringify(cfg));renderList();$('rest').value=draft.rest;$('sets').value=draft.sets;$('preset').value='';$('ed').classList.add('open');$('n0')?.focus()};
+$('list').onclick=e=>{const d=e.target.dataset.del;if(d!=null){readList();draft.items.splice(+d,1);renderList()}};
+$('add').onclick=()=>{readList();draft.items.push({n:'新しい種目',s:30});renderList();$('n'+(draft.items.length-1)).select()};
+$('preset').onchange=e=>{const p=PRESETS[e.target.value];if(!p)return;draft={rest:p.rest,sets:p.sets,items:p.items.map(([n,s])=>({n,s}))};renderList();$('rest').value=p.rest;$('sets').value=p.sets};
+const close=()=>{$('ed').classList.remove('open');$('edit').focus()};
+$('cancel').onclick=close;
+$('ed').onclick=e=>{if(e.target.id==='ed')close()};
+$('ed').addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('save').onclick=()=>{readList();draft.items=draft.items.filter(x=>x.n.trim());if(!draft.items.length)draft.items=[{n:'ストレッチ',s:30}];draft.rest=Math.max(0,Math.min(120,+$('rest').value||0));draft.sets=Math.max(1,Math.min(10,+$('sets').value||1));cfg=draft;try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}build();enter(0);close()};
+
+/* splitter */
+const applySplit=()=>{$('app').style.setProperty('--split',split+'%');$('app').style.setProperty('--splitpx',(innerHeight*split/100)+'px')};
+$('bar').addEventListener('pointerdown',e=>{$('bar').setPointerCapture(e.pointerId);const mv=ev=>{split=Math.min(80,Math.max(25,ev.clientY/innerHeight*100));applySplit()};const up=()=>{$('bar').removeEventListener('pointermove',mv);$('bar').removeEventListener('pointerup',up);try{localStorage.setItem(KEY+'-split',split)}catch(e){}};$('bar').addEventListener('pointermove',mv);$('bar').addEventListener('pointerup',up)});
+try{split=+localStorage.getItem(KEY+'-split')||50}catch(e){}
+addEventListener('resize',applySplit);applySplit();
+
+/* media */
+const stage=$('stage');
+const ytId=u=>{try{const x=new URL(u.trim());if(x.hostname.includes('youtu.be'))return{v:x.pathname.slice(1)};const v=x.searchParams.get('v')||(x.pathname.match(/\/(shorts|embed|live)\/([\w-]{6,})/)||[])[2];const list=x.searchParams.get('list');return v||list?{v,list}:null}catch(e){return null}};
+$('src').onsubmit=e=>{e.preventDefault();const r=ytId($('url').value);if(!r){stage.innerHTML='<div id="empty"><b>URLを読めませんでした</b>youtube.com や youtu.be のリンクを貼ってください。</div>';return}
+  const base='https://www.youtube-nocookie.com/embed/'+(r.v?encodeURIComponent(r.v):'videoseries')+'?autoplay=1&playsinline=1'+(r.list?'&list='+encodeURIComponent(r.list):'');
+  const watch='https://www.youtube.com/watch?'+(r.v?'v='+encodeURIComponent(r.v):'')+(r.list?'&list='+encodeURIComponent(r.list):'');
+  stage.innerHTML=`<iframe src="${base}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="YouTube" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  try{localStorage.setItem(KEY+'-url',$('url').value)}catch(e){}
+  if(location.protocol==='file:'||/claude\.(ai|site)|claudeusercontent/.test(location.hostname+document.referrer)){stage.insertAdjacentHTML('beforeend',`<div id="empty" style="position:absolute;bottom:0;left:0;right:0;max-width:none;background:#0d0b0acc;font-size:13px">黒いままなら、この画面ではYouTubeの埋め込みが禁止されています。<a id="ytlink" href="${esc(watch)}" target="_blank" rel="noopener">YouTubeで開く</a></div>`)}
+};
+let objUrl;
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(f);stage.innerHTML=`<video controls playsinline autoplay src="${objUrl}"></video>`};
+try{const u=localStorage.getItem(KEY+'-url');if(u)$('url').value=u}catch(e){}
+
+/* keep state across reloads */
+const h=window.claude?.hot;
+h?.snapshot(()=>({idx,left}));
+const boot=d=>{build();if(d&&steps[d.idx]){idx=d.idx;left=Math.min(d.left,steps[idx].s);draw()}else enter(0)};
+h?.ready?h.ready(boot):boot(h?.data);
+}
+</script>
+</body>
+</html>
